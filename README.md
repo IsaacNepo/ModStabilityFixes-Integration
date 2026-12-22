@@ -23,9 +23,9 @@ Everything is in [modmain.lua](modmain.lua). Each fix is a separate block with i
 | Heap of Foods | `guard_hof_sharkboi` | `OnLoad` uses `inst.components.trader` while it is nil | Check for nil |
 | Pond OceanTree | `guard_pond_oceantrawler` | `OnLoad` assumes components that a burnt trawler no longer has | Check for nil |
 
-## Using this code
+## License
 
-Authors of the mods this patch supports may copy, adapt and distribute this code inside their own mods. For any other use, please ask first.
+[MIT](LICENSE). Anyone may use, change and distribute this code, including inside other mods, as long as the copyright and license notice stays with it.
 
 The Workshop item also contains icons and a preview image, which are left out of this repository.
 
