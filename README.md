@@ -8,7 +8,7 @@ Everything is in [modmain.lua](modmain.lua). Each fix is a separate block with i
 
 | Mod | Option | What is wrong | Native fix |
 |---|---|---|---|
-| Uncompromising Mode, Cherry Forest, The Winterlands, Legion, Better Willow, Content Expansion, EPIC | `guard_attack_hooks` | Current builds send ordinary attacks straight to `Combat:GetAttacked_Internal`, so hooks on `Combat:GetAttacked` do not run for them | Hook the internal path too, once per hit |
+| Uncompromising Mode, Cherry Forest, The Winterlands, Legion, Better Willow, Content Expansion, EPIC | `guard_attack_hooks` | Current builds send ordinary attacks straight to `Combat:GetAttacked_Internal`, so hooks on `Combat:GetAttacked` do not run for them | Hook `Combat:GetAttacked_Internal` instead of `Combat:GetAttacked`, which already ends in it. Hooking both applies the effect twice |
 | Content Expansion | `guard_ce_area_planar` | The `DoAreaAttack` replacement drops the planar half of `CalcDamage` | Pass a filter to the original function instead of replacing it |
 | Content Expansion | `guard_gauntlet_netvar` | Neon Hacker Gauntlet adds `whirlwind` on the server only, which shifts the client's netvars | Add the component on both sides |
 | Content Expansion | `guard_gingerbreadwarg_netvar` | The phase 3 lighting net events are created late | Create them in the constructor, on both sides |
@@ -26,6 +26,8 @@ Everything is in [modmain.lua](modmain.lua). Each fix is a separate block with i
 ## License
 
 [MIT](LICENSE). Anyone may use, change and distribute this code, including inside other mods, as long as the copyright and license notice stays with it.
+
+The three Brightmace reticule functions follow The Lunar Corruption's own code, and the license does not cover them.
 
 The Workshop item also contains icons and a preview image, which are left out of this repository.
 
