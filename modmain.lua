@@ -1,3 +1,5 @@
+modimport("runtime/status.lua")
+
 local G = GLOBAL
 local LC = "3738419726"
 local EPIC = "1615010027"
@@ -63,17 +65,8 @@ local function HasMethods(tbl, methods)
     return true
 end
 
-local CANE_CORRUPTION_METHODS = {
-    "SetOnCurrentFn",
-    "SetOnCorruptedFn",
-    "SetOnUncorruptedFn",
-    "DoDelta",
-    "GetCurrent",
-    "IsCorrupted",
-    "MakeUncorrupted",
-    "OnSave",
-    "OnLoad",
-}
+local CANE_CORRUPTION_METHODS = { "SetOnCurrentFn", "SetOnCorruptedFn", "SetOnUncorruptedFn", "DoDelta", "GetCurrent",
+    "IsCorrupted", "MakeUncorrupted", "OnSave", "OnLoad" }
 
 -- Other hooks may sit on top of the one we need. Follow the functions each wrapper keeps
 -- and return the match, plus the wrapper and upvalue slot that hold it (nil if outermost).
@@ -103,22 +96,25 @@ local function FindWrapped(outer, accept)
     return nil
 end
 
+local function AnyMod(ids)
+    local found = false
+    for _, id in ipairs(ids) do
+        found = MSF.GetMod(id) ~= nil or found
+    end
+    return found
+end
+
+MSF.FromMod, MSF.FindWrapped, MSF.AnyMod = FromMod, FindWrapped, AnyMod
+
 local function Apply(option, workshopId, install)
-    local target = G.ModManager:GetMod("workshop-" .. workshopId)
-    if not target or GetModConfigData(option) == false then
-        return
-    end
-    local ok, reason = G.pcall(install, target)
-    if not ok then
-        print("[EPICLunarCompatGuards] " .. option .. " skipped: " .. tostring(reason))
-    end
+    MSF.Install(option, MSF.GetMod(workshopId), install)
 end
 
 Apply("guard_king_cane", LC, function()
     local path = "scripts/components/corruption.lua"
     local lunar = G.require("components/corruption")
     if HasMethods(lunar, CANE_CORRUPTION_METHODS) then
-        return
+        return "The Lunar Corruption's component already has the cane's methods"
     end
     G.assert(FromFile(lunar.SpawnExpandingRift, LC, path), "unexpected corruption provider")
     local meta = G.getmetatable(lunar)
@@ -158,11 +154,9 @@ end
 Apply("guard_broom", EPIC, function()
     AddComponentPostInit("carefulwalker", function(component)
         local track = component.TrackTarget
-        if component.Enable ~= nil or type(track) ~= "function"
-            or type(component.ToggleCareful) ~= "function"
-            or type(component.OnUpdate) ~= "function"
-            or type(component.targets) ~= "table"
-            or not FromMod(track, EPIC) then
+        if component.Enable ~= nil or not HasMethods(component, { "ToggleCareful", "OnUpdate" })
+            or type(component.targets) ~= "table" or not FromMod(track, EPIC) then
+            MSF.NotFound("guard_broom", component.Enable ~= nil, "EPIC's careful walking")
             return
         end
         component.enabled = true
@@ -174,14 +168,14 @@ Apply("guard_broom", EPIC, function()
         end
         -- EPIC's OnRemoveFromEntity references global 'inst' instead of 'self.inst'.
         local onRemove = component.OnRemoveFromEntity
-        if FromMod(onRemove, EPIC) then
-            local onUneven = Upvalue(onRemove, "OnUnevenGroundDetected")
-            if type(onUneven) == "function" then
-                component.OnRemoveFromEntity = function(self)
-                    if self.inst then
-                        self.inst:RemoveEventCallback("unevengrounddetected", onUneven)
-                    end
-                end
+        local onUneven = FromMod(onRemove, EPIC) and Upvalue(onRemove, "OnUnevenGroundDetected")
+        if type(onUneven) ~= "function" then
+            MSF.NotFound("guard_broom", onRemove == nil, "EPIC's OnRemoveFromEntity")
+            return
+        end
+        component.OnRemoveFromEntity = function(self)
+            if self.inst then
+                self.inst:RemoveEventCallback("unevengrounddetected", onUneven)
             end
         end
     end)
@@ -189,8 +183,8 @@ end)
 
 Apply("guard_autosort", EPIC, function()
     local path = "imports/standalone/autosort.lua"
-    local sort = G.rawget(G, "sortInventory")
-    G.assert(FromFile(sort, EPIC, path), "unexpected sortInventory provider")
+    local sort = FindWrapped(G.rawget(G, "sortInventory"), function(fn) return FromFile(fn, EPIC, path) end)
+    G.assert(sort, "unexpected sortInventory provider")
     local sortItems, index = Upvalue(sort, "sortItems")
     G.assert(FromFile(sortItems, EPIC, path), "unexpected EPIC sortItems implementation")
 
@@ -229,10 +223,7 @@ Apply("guard_autosort", EPIC, function()
                 entry.obj = obj
             end
         end
-        if not ok then
-            return items
-        end
-        if type(result) ~= "table" or #result ~= #items then
+        if not ok or type(result) ~= "table" or #result ~= #items then
             return items
         end
         for i = 1, #items do
@@ -259,7 +250,7 @@ Apply("guard_silvan", SILVAN, function(target)
         end
     end
     if not wrapper and G.GetModConfigData("CHOP", "workshop-" .. SILVAN) ~= 1 then
-        return
+        return "Silvan's axe reaction is off"
     end
     G.assert(wrapper, "axe equip listener not found")
     debug.setupvalue(wrapper, index, function(inst)
@@ -269,18 +260,6 @@ Apply("guard_silvan", SILVAN, function(target)
         end
     end)
 end)
-
-local function ApplyPair(option, idA, idB, install)
-    local modA = G.ModManager:GetMod("workshop-" .. idA)
-    local modB = G.ModManager:GetMod("workshop-" .. idB)
-    if not modA or not modB or GetModConfigData(option) == false then
-        return
-    end
-    local ok, reason = G.pcall(install, modA, modB)
-    if not ok then
-        print("[EPICLunarCompatGuards] " .. option .. " skipped: " .. tostring(reason))
-    end
-end
 
 local function IsValidWidget(widget)
     return widget ~= nil and widget.inst ~= nil and widget.inst:IsValid()
@@ -330,28 +309,19 @@ local function GuardRawInstanceMethod(inst, name, stopOnDead, requireTarget)
     end
 end
 
-local function GuardFocusMethod(tbl, name)
-    local orig = tbl and tbl[name]
-    if type(orig) ~= "function" then
-        return
-    end
-    tbl[name] = function(self, ...)
-        if not IsValidWidget(self) or not IsValidWidget(self.name_label) then
-            return
-        end
-        return orig(self, ...)
-    end
-end
-
 -- In these three SGP methods a declined insertion is followed immediately by
 -- list[#list]:Hide(). Give just that read a disposable view, then restore
 -- the HUD's list before SGP continues (including on errors or nested calls).
 local function GuardInsertionCaller(object, method, hudFor)
-    local original = object[method]
-    if not FromMod(original, SGP) then return end
+    local outer = object[method]
+    local original = FindWrapped(outer, function(fn) return FromMod(fn, SGP) end)
+    if not original then
+        MSF.NotFound("guard_sgp_epic", false, method)
+        return
+    end
     object[method] = function(self, ...)
         local hud = hudFor(self)
-        if not hud or not hud.AddTargetIndicator then return original(self, ...) end
+        if not hud or not hud.AddTargetIndicator then return outer(self, ...) end
         local add = hud.AddTargetIndicator
         local previous = G.rawget(hud, "AddTargetIndicator")
         local view, real
@@ -373,16 +343,18 @@ local function GuardInsertionCaller(object, method, hudFor)
             end
             return result
         end
-        local ok, result = G.pcall(original, self, ...)
+        local ok, result = G.pcall(outer, self, ...)
         restore()
         hud.AddTargetIndicator = previous
         if not ok then G.error(result, 0) end
         return result
     end
 end
-ApplyPair("guard_sgp_epic", SGP, EPIC, function()
+MSF.Install("guard_sgp_epic", MSF.GetMod(SGP) and MSF.GetMod(EPIC), function()
     local TargetIndicator = G.require("widgets/targetindicator")
     G.assert(type(TargetIndicator) == "table", "unexpected widgets/targetindicator")
+    local complete = HasMethods(TargetIndicator, { "Show", "Hide", "Kill", "OnUpdate", "UpdatePosition", "PositionArrow",
+        "PositionLabel", "GetAvatarAtlas", "OnGainFocus", "OnLoseFocus" })
 
     if not TargetIndicator._epic_sgp_guarded then
         TargetIndicator._epic_sgp_guarded = true
@@ -394,8 +366,8 @@ ApplyPair("guard_sgp_epic", SGP, EPIC, function()
         GuardWidgetMethod(TargetIndicator, "PositionArrow", false, "arrow")
         GuardWidgetMethod(TargetIndicator, "PositionLabel", false, "name_label")
         GuardWidgetMethod(TargetIndicator, "OnMouseButton", false)
-        GuardFocusMethod(TargetIndicator, "OnGainFocus")
-        GuardFocusMethod(TargetIndicator, "OnLoseFocus")
+        GuardWidgetMethod(TargetIndicator, "OnGainFocus", false, "name_label")
+        GuardWidgetMethod(TargetIndicator, "OnLoseFocus", false, "name_label")
 
         local origOnUpdate = TargetIndicator.OnUpdate
         if type(origOnUpdate) == "function" then
@@ -464,7 +436,9 @@ ApplyPair("guard_sgp_epic", SGP, EPIC, function()
         self._epic_sgp_guarded = true
 
         local origAdd = self.AddTargetIndicator
-        if type(origAdd) == "function" then
+        if type(origAdd) ~= "function" then
+            MSF.NotFound("guard_sgp_epic", false, "the HUD's AddTargetIndicator")
+        else
             self.AddTargetIndicator = function(hud, target, ...)
                 local under = hud and hud.under_root
                 local origAddChild = under and under.AddChild
@@ -491,8 +465,10 @@ ApplyPair("guard_sgp_epic", SGP, EPIC, function()
         GuardInsertionCaller(self, "SetMainCharacter", function(hud) return hud end)
         -- Only filter SGP's iteration. The base HUD and other mods must keep
         -- the actual mutable list, including during callbacks from OnUpdate.
-        local update = self.OnUpdate
-        if FromFile(update, SGP, "modmain.lua") then
+        local update = FindWrapped(self.OnUpdate, function(fn) return FromFile(fn, SGP, "modmain.lua") end)
+        if update == nil then
+            MSF.NotFound("guard_sgp_epic", false, "the HUD's OnUpdate")
+        else
             local env = G.getfenv(update)
             local function nextIndicator(list, key)
                 local w
@@ -527,12 +503,16 @@ ApplyPair("guard_sgp_epic", SGP, EPIC, function()
         local function playerHud() return G.ThePlayer and G.ThePlayer.HUD end
         GuardInsertionCaller(component, "AddServerEntity", playerHud)
         GuardInsertionCaller(component, "AddClientEntity", playerHud)
-        local portrait = component.UpdatePortrait
+        local portrait, owner, index = FindWrapped(component.UpdatePortrait, function(fn)
+            return FromFile(fn, SGP, "scripts/components/globalpositions.lua")
+        end)
         local Image = Upvalue(portrait, "Image")
-        if FromFile(portrait, SGP, "scripts/components/globalpositions.lua") and Image then
+        if not Image then
+            MSF.NotFound("guard_sgp_epic", false, "UpdatePortrait")
+        else
             -- Use SGP's image constructor and its dynamic avatar/ghost methods.
             -- Check each child at the point of use, even a newly attached image.
-            component.UpdatePortrait = function(self, target)
+            local function update(self, target)
                 local hud = playerHud()
                 if not (hud and hud.targetindicators) then return end
                 for _, indicator in pairs(hud.targetindicators) do
@@ -547,8 +527,14 @@ ApplyPair("guard_sgp_epic", SGP, EPIC, function()
                     end
                 end
             end
+            if owner then
+                debug.setupvalue(owner, index, update)
+            else
+                component.UpdatePortrait = update
+            end
         end
     end)
+    G.assert(complete, "the target indicator widget changed")
 end)
 
 local function BrightmaceTargetFn()
@@ -580,30 +566,30 @@ local function BrightmaceUpdateFn(inst, pos, reticule)
 end
 
 Apply("guard_brightmace_netvar", LC, function()
+    MSF.ExpectPrefab("guard_brightmace_netvar", "brightmace")
     AddPrefabPostInit("brightmace", function(inst)
         local world = G.TheWorld
         if not world or world.ismastersim then
             return
         end
         if inst.components.aoetargeting ~= nil or not inst:HasTag("aoeweapon_leap") then
+            MSF.NotFound("guard_brightmace_netvar", inst.components.aoetargeting ~= nil, "Brightmace")
             return
         end
         inst:AddComponent("aoetargeting")
         local aoe = inst.components.aoetargeting
-        if aoe ~= nil then
-            if type(aoe.SetRange) == "function" then
-                aoe:SetRange(6.5)
-            end
-            if type(aoe.reticule) == "table" then
-                aoe.reticule.reticuleprefab = "reticulearc"
-                aoe.reticule.pingprefab = "reticulearcping"
-                aoe.reticule.targetfn = BrightmaceTargetFn
-                aoe.reticule.mousetargetfn = BrightmaceMouseTargetFn
-                aoe.reticule.updatepositionfn = BrightmaceUpdateFn
-                aoe.reticule.mouseenabled = true
-                aoe.reticule.ease = true
-            end
+        if not HasMethods(aoe, { "SetRange" }) or type(aoe.reticule) ~= "table" then
+            MSF.NotFound("guard_brightmace_netvar", false, "the game's aoetargeting")
+            return
         end
+        aoe:SetRange(6.5)
+        aoe.reticule.reticuleprefab = "reticulearc"
+        aoe.reticule.pingprefab = "reticulearcping"
+        aoe.reticule.targetfn = BrightmaceTargetFn
+        aoe.reticule.mousetargetfn = BrightmaceMouseTargetFn
+        aoe.reticule.updatepositionfn = BrightmaceUpdateFn
+        aoe.reticule.mouseenabled = true
+        aoe.reticule.ease = true
     end)
 end)
 
@@ -630,14 +616,19 @@ local function GauntletCanWhirlFn(ent)
 end
 
 Apply("guard_gauntlet_netvar", CE, function()
+    MSF.ExpectPrefab("guard_gauntlet_netvar", "neon_hacker_gauntlet")
     local function AddWhirlwind(inst)
         local world = G.TheWorld
         if not world or world.ismastersim then
             return
         end
         if inst.components.whirlwind ~= nil then
+            if not inst._msf_whirlwind then
+                MSF.NotFound("guard_gauntlet_netvar", true, "the gauntlet")
+            end
             return
         end
+        inst._msf_whirlwind = true
         inst:AddComponent("whirlwind")
         local ww = inst.components.whirlwind
         if ww ~= nil then
@@ -671,14 +662,16 @@ end)
 
 Apply("guard_gingerbreadwarg_netvar", CE, function(ce)
     if G.GetModConfigData("winterfeast", "workshop-" .. CE) ~= 0 then
-        return
+        return "Content Expansion's Winter's Feast option is off"
     end
     -- Dirty events can arrive before the first client tick. Run CE's own
     -- lighting-listener setup at spawn, preserving both original callbacks.
     local prefabs = ce.postinitfns and ce.postinitfns.PrefabPostInit
+    local found = false
     for i, init in ipairs(prefabs and prefabs.gingerbreadwarg or {}) do
         if FromFile(init, CE, "scripts/prefabs/gingerbread_warg.lua")
             and type(Upvalue(init, "ClientResetLight")) == "function" then
+            found = true
             prefabs.gingerbreadwarg[i] = function(inst)
                 if G.TheWorld.ismastersim then return init(inst) end
                 local schedule, previous = inst.DoTaskInTime, G.rawget(inst, "DoTaskInTime")
@@ -706,6 +699,7 @@ Apply("guard_gingerbreadwarg_netvar", CE, function(ce)
             inst._phase3lightreset = G.net_event(inst.GUID, "gingerbread._phase3lightreset")
         end
     end)
+    G.assert(found, "Content Expansion's Gingerbread Warg lighting not found")
 end)
 
 -- In DST's C++ runtime, calling debug.traceback() reports a fatal error to the engine
@@ -736,13 +730,16 @@ Apply("guard_pond_oceantrawler", POND_OCEANTREE, function(pot)
                 end
                 local potOnLoad = inst.OnLoad
                 if not FromFile(potOnLoad, POND_OCEANTREE, "modmain.lua") then
+                    MSF.NotFound("guard_pond_oceantrawler", not FromMod(potOnLoad, POND_OCEANTREE), "the trawler's OnLoad")
                     return ret
                 end
                 inst.OnLoad = function(ent, data, ...)
+                    local delayed = false
                     local schedule, previous = ent.DoTaskInTime, G.rawget(ent, "DoTaskInTime")
                     ent.DoTaskInTime = function(target, delay, task, ...)
                         if target == ent and delay == 0.5 and FromFile(task, POND_OCEANTREE, "modmain.lua") then
                             local origTask = task
+                            delayed = true
                             task = function(e, ...)
                                 if not (e and e:IsValid()) or e:HasTag("burnt") then
                                     return
@@ -765,6 +762,8 @@ Apply("guard_pond_oceantrawler", POND_OCEANTREE, function(pot)
                     ent.DoTaskInTime = previous
                     if not ok then
                         G.error(tracedErr, 0)
+                    elseif data and data.pond_trawler and not delayed then
+                        MSF.NotFound("guard_pond_oceantrawler", false, "the delayed task of the trawler's OnLoad")
                     end
                     return r1, r2, r3
                 end
@@ -802,8 +801,7 @@ Apply("guard_hof_sharkboi", HOF, function(hof)
                 end
                 local hofOnLoad = inst.OnLoad
                 if not FromFile(hofOnLoad, HOF, HOF_SHARKBOI_PATH) then
-                    print("[EPICLunarCompatGuards] guard_hof_sharkboi WARNING: sharkboi OnLoad source ("
-                        .. tostring(SourcePath(hofOnLoad)) .. ") does not match " .. HOF .. "; not wrapping.")
+                    MSF.NotFound("guard_hof_sharkboi", not FromMod(hofOnLoad, HOF), "Frostjaw's OnLoad")
                     return ret
                 end
                 inst.OnLoad = function(ent, data, ...)
@@ -824,10 +822,12 @@ Apply("guard_hof_sharkboi", HOF, function(hof)
                     end)
                     if not ok then
                         if IsHoFNilTraderError(ent, rawErr) then
-                            print("[EPICLunarCompatGuards] guard_hof_sharkboi absorbed HoF OnLoad nil-trader crash on living sharkboi")
+                            MSF.Report("guard_hof_sharkboi", MSF.ACTIVE, "prevented the crash of a living Frostjaw's OnLoad")
                             return
                         end
                         G.error(tracedErr, 0)
+                    elseif ent.components ~= nil and ent.components.trader == nil then
+                        MSF.Report("guard_hof_sharkboi", MSF.NOT_NEEDED, "Heap of Foods already handles a living Frostjaw")
                     end
                     return r1, r2, r3
                 end
@@ -842,15 +842,8 @@ end)
 -- damage) straight to Combat:GetAttacked_Internal. Mods that still hook Combat:GetAttacked
 -- are skipped there, so their armor, dodge and resistance rules never run.
 -- Run that hook chain once for such hits, then finish on the original internal path.
-local HOOKED_ATTACK_MODS = {
-    UM,
-    "1289779251", -- Cherry Forest
-    WINTERLANDS,
-    "1392778117", -- Legion
-    "3543987613", -- Better Willow
-    CE,
-    EPIC,
-}
+-- The three ids are Cherry Forest, Legion and Better Willow.
+local HOOKED_ATTACK_MODS = { UM, WINTERLANDS, CE, EPIC, "1289779251", "1392778117", "3543987613" }
 
 local function InstallAttackBridge()
     local combat = G.require("components/combat")
@@ -873,7 +866,8 @@ local function InstallAttackBridge()
     AddComponentPostInit("combat", function(self)
         local internal = self.GetAttacked_Internal
         -- A local copy and the Workshop copy may both be enabled; bridge each hit only once.
-        if type(internal) ~= "function" or self._msf_attack_bridge then
+        if self._msf_attack_bridge then
+            MSF.Report("guard_attack_hooks", MSF.NOT_NEEDED, "another copy of this mod is already on")
             return
         end
         self._msf_attack_bridge = true
@@ -942,16 +936,14 @@ local function InstallAttackBridge()
     end)
 end
 
-for _, id in ipairs(HOOKED_ATTACK_MODS) do
-    if G.ModManager:GetMod("workshop-" .. id) then
-        Apply("guard_attack_hooks", id, InstallAttackBridge)
-        break
-    end
-end
+MSF.Install("guard_attack_hooks", AnyMod(HOOKED_ATTACK_MODS), InstallAttackBridge)
 
 -- Content Expansion's "bosses ignore each other" option replaces DoAreaAttack and drops
 -- the planar half of CalcDamage. Run the game's version with the same boss filter.
 Apply("guard_ce_area_planar", CE, function()
+    if G.GetModConfigData("bossattack", "workshop-" .. CE) ~= 0 then
+        return "Content Expansion's Boss Aggro Mechanics option is off"
+    end
     local combat = G.require("components/combat")
     G.assert(HasMethods(combat, { "DoAreaAttack" }), "unexpected combat interface")
     AddComponentPostInit("combat", function(self)
@@ -959,6 +951,7 @@ Apply("guard_ce_area_planar", CE, function()
             return FromFile(fn, CE, "scripts/prefabs/boss_modification.lua")
         end)
         if not replaced then
+            MSF.NotFound("guard_ce_area_planar", G.rawget(self, "DoAreaAttack") == nil, "Content Expansion's DoAreaAttack")
             return
         end
         local function area(self, target, range, weapon, validfn, stimuli, excludetags, ...)
@@ -991,6 +984,7 @@ Apply("guard_warly_debuff", WARLY, function()
             return FromMod(fn, WARLY) and type(Upvalue(fn, "Old_AddDebuff")) == "function"
         end)
         if not lossy then
+            MSF.NotFound("guard_warly_debuff", G.rawget(self, "AddDebuff") == nil, "Warly Rework's AddDebuff")
             return
         end
         local inner, index = Upvalue(lossy, "Old_AddDebuff")
@@ -1020,6 +1014,7 @@ Apply("guard_um_amulet", UM, function()
     AddComponentPostInit("builder", function(self)
         local remove = self.RemoveIngredients
         if type(remove) ~= "function" then
+            MSF.NotFound("guard_um_amulet", false, "RemoveIngredients")
             return
         end
         self.RemoveIngredients = function(self, ingredients, recname, discounted, ...)
@@ -1047,8 +1042,10 @@ local CANVAS_USERS = { HOF, CE, WINTERLANDS, UM }
 
 local function EpicDropsVanillaItems()
     local mode = G.GetModConfigData("Asset_Removal", "workshop-" .. EPIC)
-    return type(mode) == "number" and mode >= 0 and mode < 3
+    G.assert(type(mode) == "number", "EPIC's Asset_Removal option not found")
+    return mode >= 0 and mode < 3
 end
+local NOT_DROPPED = "EPIC's Asset_Removal option does not remove it, or removes far more on purpose"
 
 local function RestorePrefabFile(name)
     if not G.table.contains(G.PREFABFILES, name) then
@@ -1057,12 +1054,10 @@ local function RestorePrefabFile(name)
 end
 
 Apply("restore_malbatross_weave", EPIC, function()
-    local used = false
-    for _, id in ipairs(CANVAS_USERS) do
-        used = used or G.ModManager:GetMod("workshop-" .. id) ~= nil
-    end
-    if not used or not EpicDropsVanillaItems() then
-        return
+    if not AnyMod(CANVAS_USERS) then
+        return "no enabled mod uses it"
+    elseif not EpicDropsVanillaItems() then
+        return NOT_DROPPED
     end
     local weave = "malbatross_feathered_weave"
     RestorePrefabFile(weave)
@@ -1076,8 +1071,14 @@ end)
 -- The mod that uses the rod supplies its recipe and unlock. Restore only the prefab it crafts.
 Apply("restore_diviningrod", EPIC, function()
     local rod = G.AllRecipes.diviningrod
-    if rod ~= nil and rod.product == "diviningrod" and EpicDropsVanillaItems() then
-        RestorePrefabFile("diviningrod")
-        AddRecipeToFilter("diviningrod", "WEAPONS")
+    if rod == nil or rod.product ~= "diviningrod" then
+        return "no enabled mod has a recipe for it"
+    elseif not EpicDropsVanillaItems() then
+        return NOT_DROPPED
     end
+    RestorePrefabFile("diviningrod")
+    AddRecipeToFilter("diviningrod", "WEAPONS")
 end)
+
+modimport("runtime/research_no_recipe.lua")
+modimport("runtime/pond_throw.lua")

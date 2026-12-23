@@ -2,7 +2,7 @@
 
 Runtime fixes for Don't Starve Together mods that crash or lose effects, alone or in combination. Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3856868471
 
-Everything is in [modmain.lua](modmain.lua). Each fix is a separate block with its own option, and it runs only when its target mod is enabled. If the target code no longer has the expected shape, the fix is skipped and the log says so.
+The fixes are in [modmain.lua](modmain.lua) and [runtime](runtime). Each one is a separate block or file with its own option, and it runs only when its target mod is enabled. If the target code no longer has the expected shape, the fix is not applied: the log says "target not found", and the server says so once in the chat when an admin is online.
 
 ## For mod authors
 
@@ -20,8 +20,12 @@ Everything is in [modmain.lua](modmain.lua). Each fix is a separate block with i
 | EPIC | `guard_autosort`, `guard_broom` | Sorting fails on weapons whose damage is a function; `OnRemoveFromEntity` uses a global `inst` | See the matching blocks |
 | Smooth Global Positions | `guard_sgp_epic` | Target indicators removed by another mod are still used | Check `inst:IsValid()` and the widget before use |
 | Silvan | `guard_silvan` | The axe reaction also runs on clients | Check `TheWorld.ismastersim` |
-| Heap of Foods | `guard_hof_sharkboi` | `OnLoad` uses `inst.components.trader` while it is nil | Check for nil |
+| Heap of Foods, up to 8.1-B | `guard_hof_sharkboi` | `OnLoad` uses `inst.components.trader` while it is nil | Check for nil |
 | Pond OceanTree | `guard_pond_oceantrawler` | `OnLoad` assumes components that a burnt trawler no longer has | Check for nil |
+| Pond OceanTree | `guard_pond_throw` | Its copy of `heavythrower.lua` replaces the one from Heavy, But Throwable, and `ThrowAt` reads `item.components.submersible` without checking for nil | Check for nil |
+| Island Adventures - Core, Content Expansion, Desolation Forest | `guard_research_no_recipe` | They call `Builder:ActivateCurrentResearchMachine()` without the recipe, and a crafting station, or The Winterlands' Ursa Major, reads `recipe.name` | Pass the recipe: `ActivateCurrentResearchMachine(recipe)` |
+
+If your mod carries one of the last two fixes, use the same mark so that only the first one installs: skip when `rawget(target, mark)` is true, otherwise `rawset(target, mark, true)`. The marks are `compat_guarded_pond_throw`, on the `components/heavythrower` class, and `compat_guarded_research_no_recipe`, on each `builder` component.
 
 ## License
 
