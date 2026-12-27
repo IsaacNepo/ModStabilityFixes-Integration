@@ -5,12 +5,12 @@ end
 
 name = en_zh("Mod Stability Fixes", "模组稳定性修复 (Mod Stability Fixes)")
 description = en_zh(
-    "Optional fixes for the King's Cane, broom flight, EPIC inventory sorting, Silvan's axe reaction, Smooth Global Positions target indicators with EPIC, client/server netvar sync for Brightmace, Neon Hacker Gauntlet and Gingerbread Warg, Pond OceanTree burnt ocean_trawler reload, Heap of Foods (up to 8.1-B) living Frostjaw OnLoad, modded armor, dodge and resistance effects that current game builds skip on ordinary attacks, crashes from crafting at a station and from throwing heavy items, and the Feathery Canvas and Divining Rod that EPIC removes while other mods still use them. Each fix runs only with its matching mod loaded. If one cannot find what it protects, the server says so in the chat when an admin is online.",
-    "为国王手杖、扫帚飞行、EPIC 物品栏整理、希尔凡的斧头反应、Smooth Global Positions 与 EPIC 的目标指示器冲突、月蚀重锤/霓虹黑客手套/姜饼座狼的客户端与服务器网络变量同步、池中木烧毁海洋拖网捕鱼器读档、更多料理（8.1-B 及更早版本）未击败大霜鲨读档，新版游戏普通攻击跳过模组护甲、闪避与减伤效果，在制作站制作物品和投掷重物时的崩溃，以及 EPIC 移除其他模组仍需使用的羽毛帆布和探测杖的问题提供独立修复。仅在对应模组已加载时生效；若某项修复找不到其保护目标，管理员在线时服务器会在聊天中提示。"
+    "Optional fixes for the King's Cane, broom flight, EPIC inventory sorting, Silvan's axe reaction, Smooth Global Positions target indicators with EPIC, client/server netvar sync for Brightmace, Neon Hacker Gauntlet and Gingerbread Warg, Pond OceanTree burnt ocean_trawler reload, modded armor, dodge and resistance effects that current game builds skip on ordinary attacks, crashes from crafting at a station, from throwing heavy items, from the sea freezing over Island Adventures' Bioluminescence, from Content Expansion's Ripple Scarf in the ornament box and from its beaten Antlion leaving with Beneath the World Below, things in the sea that The Winterlands' ice destroys, the Feathery Canvas and Divining Rod that EPIC removes while other mods still use them, and invisible effects that The Lunar Corruption's clouds and plants leave behind on each player's computer, players' things that Content Expansion deletes around Wagstaff's old laboratories, and server lag from Content Expansion's rooms and laboratory locators, from rainbow jellyfish and from long mod lists. Each fix runs only with its matching mod loaded, except the one for long mod lists. If one cannot find what it protects, the server says so in the chat when an admin is online.",
+    "为国王手杖、扫帚飞行、EPIC 物品栏整理、希尔凡的斧头反应、Smooth Global Positions 与 EPIC 的目标指示器冲突、月蚀重锤/霓虹黑客手套/姜饼座狼的客户端与服务器网络变量同步、池中木烧毁海洋拖网捕鱼器读档，新版游戏普通攻击跳过模组护甲、闪避与减伤效果，在制作站制作物品、投掷重物、岛屿冒险的荧光生物所在海面结冰、主线拓展的涟漪围巾放入饰品盒以及被击败的蚁狮离场（与“深埋之下”共用）时的崩溃，永冬之地的冰面摧毁海中物体的问题，EPIC 移除其他模组仍需使用的羽毛帆布和探测杖的问题，以及月蚀模组的腐化云和植物在每位玩家电脑上不断堆积的不可见特效，主线拓展清除瓦格斯塔夫旧实验室时误删玩家物品，以及主线拓展特殊房间、实验室定位仪、彩虹水母和大量模组造成的卡顿提供独立修复。除针对大量模组的修复外，仅在对应模组已加载时生效；若某项修复找不到其保护目标，管理员在线时服务器会在聊天中提示。"
 )
 author = "IsaacNepo"
-version = "1.1"
--- 1.0.7 and 1.1 can share a server: no network variable differs between them. Raise this when one does.
+version = "1.3"
+-- 1.0.7 to 1.3 can share a server: no network variable differs between them. Raise this when one does.
 -- The game compares versions as text, so "1.0.10" would count as older than "1.0.7".
 version_compatible = "1.0.7"
 api_version = 10
@@ -55,8 +55,6 @@ configuration_options = {
         "在客户端与服务器端立即创建主线拓展的三阶段光照网络事件，防止中途加入时网络变量错位。"),
     option("guard_pond_oceantrawler", "Pond OceanTree trawler", "池中木海洋拖网捕鱼器", "Guard Pond OceanTree's ocean_trawler OnLoad callback when a burnt trawler reloads without container or oceantrawler components.",
         "保护池中木模组的海洋拖网捕鱼器读档回调，避免烧毁后的海洋拖网捕鱼器因缺少容器或捕鱼器组件崩溃。"),
-    option("guard_hof_sharkboi", "Heap of Foods Frostjaw", "更多料理大霜鲨读档", "Guard Heap of Foods' sharkboi OnLoad when an undefeated Frostjaw reloads without a trader component. Heap of Foods 8.2-B already corrects it.",
-        "保护更多料理模组的大霜鲨读档逻辑，避免未击败的大霜鲨因缺少交易组件崩溃。更多料理 8.2-B 已自行修复。"),
     option("guard_attack_hooks", "Modded defenses on attacks", "模组防御效果", "Run damage rules from mods on ordinary attacks: armor, dodges and resistances, for players and enemies, plus extra damage those mods intended. A mount hit in its rider's place follows its own rules: a nearby Cherry Forest protector shields it.",
         "让模组的伤害规则在普通攻击中生效：玩家与敌人的护甲、闪避和减伤，以及这些模组设计的额外受伤。坐骑代替骑手受击时按坐骑自身的规则计算，附近的 Cherry Forest 保护装置（cherry_protector）会保护坐骑。"),
     option("guard_ce_area_planar", "Content Expansion area planar damage", "主线拓展范围位面伤害", "Keep planar damage on area attacks when Content Expansion stops bosses from hitting each other.",
@@ -73,4 +71,24 @@ configuration_options = {
         "主线拓展、岛屿冒险或 Desolation Forest 在制作站或永冬之地的 Ursa Major 处解锁配方却未提供配方信息时，防止服务器崩溃。"),
     option("guard_pond_throw", "Heavy throws with Pond OceanTree", "重物投掷与池中木", "Prevent a server crash when a heavy item that cannot sink is thrown with Heavy, But Throwable and Pond OceanTree.",
         "Heavy, But Throwable 与池中木共用时，防止投掷无法沉水的重物导致服务器崩溃。"),
+    option("guard_corruption_cloud", "Lunar Corruption leftovers", "月蚀模组残留特效", "Clear the invisible effects that The Lunar Corruption's clouds, Moon Grass and Moon Reeds leave behind on each player's computer. They used to pile up until the world was loaded again. The marks on the ground behind a player taken over by the corruption also fade now, as on the server.",
+        "清除月蚀模组的腐化云、Moon Grass 和 Moon Reeds 在每位玩家电脑上留下的不可见特效。这些特效原本会不断堆积，直到重新加载世界。被腐化占据的玩家在地面留下的痕迹现在也会像服务器端那样逐渐消失。"),
+    option("guard_ia_bioluminescence", "Bioluminescence on frozen sea", "结冰海面的荧光生物", "Prevent a server crash when the sea freezes over a Bioluminescence colony from Island Adventures - Shipwrecked, for example around a player with The Winterlands' Chillest Amulet. The lights that are not on the ice stay in the sea.",
+        "岛屿冒险 - 海难的荧光生物群所在海面结冰时防止服务器崩溃，例如玩家佩戴永冬之地的深寒护符经过时。未被冰面覆盖的荧光生物会留在海中。"),
+    option("guard_ce_ripplescarf", "Ripple Scarf in the ornament box", "饰品盒中的涟漪围巾", "Prevent a server crash when Content Expansion's Ripple Scarf goes in or out of the ornament box, or when its owner changes equipment with the scarf inside. The scarf still protects from miasma and acid rain. Take it out of the box before turning this off.",
+        "主线拓展的涟漪围巾放入或取出饰品盒，或玩家在围巾位于盒内时更换装备，防止服务器崩溃。围巾仍可免疫瘴气与酸雨。停用此项前，请先将围巾从盒中取出。"),
+    option("guard_antlion_leaves", "Beaten Antlion leaving", "被击败的蚁狮离场", "Prevent a server crash when the Antlion that Content Expansion turns into a trader leaves, with the rain or after a hot or cold Thermal Stone, and Beneath the World Below's treasure bags are on.",
+        "主线拓展将被击败的蚁狮变为商人。启用“深埋之下”的宝藏袋时，防止蚁狮因下雨或收到过热、过冷的暖石而离场时服务器崩溃。"),
+    option("guard_winterlands_ice", "Sea things and The Winterlands' ice", "永冬之地冰面与海中物体", "The ice of The Winterlands' Chillest Amulet no longer destroys what is in the sea, from any mod. The natural ice spares buildings, boats and whatever holds items.",
+        "永冬之地的深寒护符产生的冰面不再摧毁海中的任何物体，无论来自哪个模组。自然形成的冰面会保留建筑、船只和装有物品的物体。"),
+    option("guard_ce_rooms", "Content Expansion's rooms and server lag", "主线拓展特殊房间与服务器卡顿", "Stop Content Expansion from searching for its special rooms at every point of the map. With Island Adventures' monsoon puddles, that made the server lag.",
+        "阻止主线拓展在地图上的每个位置都搜索其特殊房间。与岛屿冒险的季风水洼同时存在时，这种搜索会导致服务器卡顿。"),
+    option("guard_ce_labs", "Content Expansion's old laboratories", "主线拓展的旧实验室", "When an update of Content Expansion moves Wagstaff's laboratories, clear only the old laboratories. Your chests, walls and machines near them stay, and so do natural ponds and hot springs.",
+        "主线拓展更新并迁移瓦格斯塔夫实验室时，只清除旧实验室本身。附近属于玩家的箱子、墙和机器，以及天然的岩浆池和温泉都会保留。"),
+    option("guard_ce_locator", "Content Expansion's laboratory locator", "主线拓展的实验室定位仪", "While someone holds a laboratory locator, Content Expansion searches the whole world for the laboratory many times a second, and the server lags. Find it directly.",
+        "手持实验室定位仪时，主线拓展每秒会多次搜索整个世界来寻找实验室，导致服务器卡顿。改为直接查找。"),
+    option("guard_jellyfish_lights", "Rainbow jellyfish lights", "彩虹水母的灯光", "The rainbow jellyfish of Island Adventures and Heap of Foods change colour all the time, even far from every player. Pause them until someone comes near.",
+        "岛屿冒险和更多料理的彩虹水母即使远离所有玩家也会不停变色。暂停变色，直到有玩家靠近。"),
+    option("guard_mod_lookup", "Less work with many mods", "减少大量模组的开销", "The game searches its list of mods again and again whenever something appears. Remember where each mod is, so that many mods cost less.",
+        "每当有物体出现时，游戏都会反复搜索模组列表。记住每个模组的位置，以减少大量模组带来的开销。"),
 }

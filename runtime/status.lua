@@ -5,10 +5,25 @@ local G = GLOBAL
 MSF = { ACTIVE = "active", NOT_NEEDED = "not needed", MISSING = "target not found" }
 
 -- These work on each player's side, so what they miss stays in the log.
-local CLIENT = { guard_sgp_epic = true, guard_brightmace_netvar = true, guard_gauntlet_netvar = true }
+local CLIENT = { guard_sgp_epic = true, guard_brightmace_netvar = true, guard_gauntlet_netvar = true,
+    guard_corruption_cloud = true }
 
 local logged, missing, told, checks, versions = {}, {}, {}, {}, {}
 local world, hooked
+
+-- Lua 5.1 can collect a function that debug.setupvalue has just stored in a local shared by several functions, and the next
+-- call crashes. So keep each one here too, or in the component it was made for: it goes away with its entity.
+local kept = {}
+
+function MSF.SetUpvalue(fn, index, value, component)
+    local list = kept
+    if component ~= nil then
+        list = G.rawget(component, "msf_kept") or {}
+        G.rawset(component, "msf_kept", list)
+    end
+    table.insert(list, value)
+    return G.debug.setupvalue(fn, index, value)
+end
 
 function MSF.Log(text)
     print("[Mod Stability Fixes] " .. text)
@@ -99,11 +114,16 @@ function MSF.NotFound(fix, harmless, what)
     MSF.Report(fix, harmless and MSF.NOT_NEEDED or MSF.MISSING, what .. (harmless and " needs no fix now" or " changed"))
 end
 
--- The prefab must exist once every mod has loaded, or the fix has nothing to act on.
-function MSF.ExpectPrefab(fix, name)
+-- The prefab must exist once every mod has loaded, or the fix has nothing to act on. "found", if given, receives it.
+function MSF.ExpectPrefab(fix, name, found)
     table.insert(checks, function()
         if G.Prefabs[name] == nil then
             MSF.Report(fix, MSF.MISSING, "no prefab " .. name)
+        elseif found then
+            local ok, reason = G.pcall(found, G.Prefabs[name]) -- an error here would stop the world from loading
+            if not ok then
+                MSF.Report(fix, MSF.MISSING, reason)
+            end
         end
     end)
 end

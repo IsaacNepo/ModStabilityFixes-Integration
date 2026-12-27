@@ -104,7 +104,7 @@ local function AnyMod(ids)
     return found
 end
 
-MSF.FromMod, MSF.FindWrapped, MSF.AnyMod = FromMod, FindWrapped, AnyMod
+MSF.FromMod, MSF.FromFile, MSF.FindWrapped, MSF.AnyMod = FromMod, FromFile, FindWrapped, AnyMod
 
 local function Apply(option, workshopId, install)
     MSF.Install(option, MSF.GetMod(workshopId), install)
@@ -190,7 +190,7 @@ Apply("guard_autosort", EPIC, function()
 
     -- Normalize private sort keys and guard missing item names without mutating entities.
     -- If sortItems still fails for any reason, return items intact so EPIC re-gives them.
-    debug.setupvalue(sort, index, function(items, bags, offset)
+    MSF.SetUpvalue(sort, index, function(items, bags, offset)
         local bag = type(bags) == "table" and bags[offset]
         local contents = type(bag) == "table" and bag.contents
         local restored
@@ -253,7 +253,7 @@ Apply("guard_silvan", SILVAN, function(target)
         return "Silvan's axe reaction is off"
     end
     G.assert(wrapper, "axe equip listener not found")
-    debug.setupvalue(wrapper, index, function(inst)
+    MSF.SetUpvalue(wrapper, index, function(inst)
         local world = G.TheWorld
         if world and world.ismastersim then
             return callback(inst)
@@ -528,7 +528,7 @@ MSF.Install("guard_sgp_epic", MSF.GetMod(SGP) and MSF.GetMod(EPIC), function()
                 end
             end
             if owner then
-                debug.setupvalue(owner, index, update)
+                MSF.SetUpvalue(owner, index, update)
             else
                 component.UpdatePortrait = update
             end
@@ -774,70 +774,6 @@ Apply("guard_pond_oceantrawler", POND_OCEANTREE, function(pot)
     G.assert(found > 0, "Pond OceanTree ocean_trawler postinit not found")
 end)
 
-local HOF_SHARKBOI_PATH = "postinit/prefabs/sharkboi.lua"
-local HOF_SHARKBOI_ERR_MSG = "attempt to index field 'trader'"
-
-local function IsHoFNilTraderError(ent, err)
-    return (ent.components == nil or ent.components.trader == nil)
-        and type(err) == "string"
-        and (err:find("workshop-2334209327/postinit/prefab", 1, true) ~= nil
-            or err:find("/2334209327/postinit/prefab", 1, true) ~= nil)
-        and err:find(HOF_SHARKBOI_ERR_MSG, 1, true) ~= nil
-end
-
-Apply("guard_hof_sharkboi", HOF, function(hof)
-    local prefabs = hof.postinitfns and hof.postinitfns.PrefabPostInit
-    local list = prefabs and prefabs.sharkboi
-    G.assert(type(list) == "table", "missing sharkboi PrefabPostInit")
-    local found = 0
-    for i, init in ipairs(list) do
-        if FromFile(init, HOF, HOF_SHARKBOI_PATH) then
-            found = found + 1
-            list[i] = function(inst)
-                local ret = init(inst)
-                local world = G.TheWorld
-                if not (world and world.ismastersim) then
-                    return ret
-                end
-                local hofOnLoad = inst.OnLoad
-                if not FromFile(hofOnLoad, HOF, HOF_SHARKBOI_PATH) then
-                    MSF.NotFound("guard_hof_sharkboi", not FromMod(hofOnLoad, HOF), "Frostjaw's OnLoad")
-                    return ret
-                end
-                inst.OnLoad = function(ent, data, ...)
-                    if ent.components ~= nil and ent.components.trader ~= nil then
-                        return hofOnLoad(ent, data, ...)
-                    end
-                    local args = { ... }
-                    local argc = G.select("#", ...)
-                    local r1, r2, r3, rawErr
-                    local ok, tracedErr = G.xpcall(function()
-                        r1, r2, r3 = hofOnLoad(ent, data, G.unpack(args, 1, argc))
-                    end, function(e)
-                        rawErr = e
-                        if IsHoFNilTraderError(ent, e) then
-                            return e
-                        end
-                        return CaptureTraceback(e)
-                    end)
-                    if not ok then
-                        if IsHoFNilTraderError(ent, rawErr) then
-                            MSF.Report("guard_hof_sharkboi", MSF.ACTIVE, "prevented the crash of a living Frostjaw's OnLoad")
-                            return
-                        end
-                        G.error(tracedErr, 0)
-                    elseif ent.components ~= nil and ent.components.trader == nil then
-                        MSF.Report("guard_hof_sharkboi", MSF.NOT_NEEDED, "Heap of Foods already handles a living Frostjaw")
-                    end
-                    return r1, r2, r3
-                end
-                return ret
-            end
-        end
-    end
-    G.assert(found > 0, "HoF sharkboi postinit not found")
-end)
-
 -- Current builds send ordinary attacks (DoAttack, DoAreaAttack, reflected and redirected
 -- damage) straight to Combat:GetAttacked_Internal. Mods that still hook Combat:GetAttacked
 -- are skipped there, so their armor, dodge and resistance rules never run.
@@ -946,6 +882,21 @@ Apply("guard_ce_area_planar", CE, function()
     end
     local combat = G.require("components/combat")
     G.assert(HasMethods(combat, { "DoAreaAttack" }), "unexpected combat interface")
+    local function area(self, target, range, weapon, validfn, stimuli, excludetags, ...)
+        local shielded = 0
+        local function filter(ent, inst, ...)
+            if validfn ~= nil and not validfn(ent, inst, ...) then
+                return false
+            end
+            if ent:HasTag("epic") and self.inst:HasTag("epic") then
+                shielded = shielded + 1
+                G.SpawnPrefab("stalker_shield").Transform:SetPosition(ent.Transform:GetWorldPosition())
+                return false
+            end
+            return true
+        end
+        return combat.DoAreaAttack(self, target, range, weapon, filter, stimuli, excludetags, ...) + shielded
+    end
     AddComponentPostInit("combat", function(self)
         local replaced, owner, index = FindWrapped(G.rawget(self, "DoAreaAttack"), function(fn)
             return FromFile(fn, CE, "scripts/prefabs/boss_modification.lua")
@@ -954,23 +905,8 @@ Apply("guard_ce_area_planar", CE, function()
             MSF.NotFound("guard_ce_area_planar", G.rawget(self, "DoAreaAttack") == nil, "Content Expansion's DoAreaAttack")
             return
         end
-        local function area(self, target, range, weapon, validfn, stimuli, excludetags, ...)
-            local shielded = 0
-            local function filter(ent, inst, ...)
-                if validfn ~= nil and not validfn(ent, inst, ...) then
-                    return false
-                end
-                if ent:HasTag("epic") and self.inst:HasTag("epic") then
-                    shielded = shielded + 1
-                    G.SpawnPrefab("stalker_shield").Transform:SetPosition(ent.Transform:GetWorldPosition())
-                    return false
-                end
-                return true
-            end
-            return combat.DoAreaAttack(self, target, range, weapon, filter, stimuli, excludetags, ...) + shielded
-        end
         if owner then
-            debug.setupvalue(owner, index, area)
+            G.debug.setupvalue(owner, index, area) -- one for all creatures, kept by this function
         else
             self.DoAreaAttack = area
         end
@@ -989,19 +925,22 @@ Apply("guard_warly_debuff", WARLY, function()
         end
         local inner, index = Upvalue(lossy, "Old_AddDebuff")
         local buffer
-        debug.setupvalue(lossy, index, function(target, name, prefab, data)
+        MSF.SetUpvalue(lossy, index, function(target, name, prefab, data)
             return inner(target, name, prefab, data, buffer)
-        end)
+        end, self)
         local function forward(target, name, prefab, data, value)
             -- One debuff can add or remove another, so restore the outer call's value.
             local previous = buffer
             buffer = value
-            local result = lossy(target, name, prefab, data, value)
+            local ok, result = G.pcall(lossy, target, name, prefab, data, value)
             buffer = previous
+            if not ok then
+                G.error(result, 0)
+            end
             return result
         end
         if owner then
-            debug.setupvalue(owner, slot, forward)
+            MSF.SetUpvalue(owner, slot, forward, self)
         else
             self.AddDebuff = forward
         end
@@ -1082,3 +1021,13 @@ end)
 
 modimport("runtime/research_no_recipe.lua")
 modimport("runtime/pond_throw.lua")
+modimport("runtime/corruption_cloud.lua")
+modimport("runtime/ia_bioluminescence.lua")
+modimport("runtime/ce_ripplescarf.lua")
+modimport("runtime/antlion_leaves.lua")
+modimport("runtime/winterlands_ice.lua")
+modimport("runtime/ce_rooms.lua")
+modimport("runtime/ce_labs.lua")
+modimport("runtime/ce_locator.lua")
+modimport("runtime/jellyfish_lights.lua")
+modimport("runtime/mod_lookup.lua")

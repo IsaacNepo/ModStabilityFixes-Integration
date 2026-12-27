@@ -20,12 +20,29 @@ The fixes are in [modmain.lua](modmain.lua) and [runtime](runtime). Each one is 
 | EPIC | `guard_autosort`, `guard_broom` | Sorting fails on weapons whose damage is a function; `OnRemoveFromEntity` uses a global `inst` | See the matching blocks |
 | Smooth Global Positions | `guard_sgp_epic` | Target indicators removed by another mod are still used | Check `inst:IsValid()` and the widget before use |
 | Silvan | `guard_silvan` | The axe reaction also runs on clients | Check `TheWorld.ismastersim` |
-| Heap of Foods, up to 8.1-B | `guard_hof_sharkboi` | `OnLoad` uses `inst.components.trader` while it is nil | Check for nil |
 | Pond OceanTree | `guard_pond_oceantrawler` | `OnLoad` assumes components that a burnt trawler no longer has | Check for nil |
 | Pond OceanTree | `guard_pond_throw` | Its copy of `heavythrower.lua` replaces the one from Heavy, But Throwable, and `ThrowAt` reads `item.components.submersible` without checking for nil | Check for nil |
 | Island Adventures - Core, Content Expansion, Desolation Forest | `guard_research_no_recipe` | They call `Builder:ActivateCurrentResearchMachine()` without the recipe, and a crafting station, or The Winterlands' Ursa Major, reads `recipe.name` | Pass the recipe: `ActivateCurrentResearchMachine(recipe)` |
+| Content Expansion | `guard_ce_rooms` | Every tile query first looks for the mod's special rooms, also inside the map, where there are none. With many queries (Island Adventures' monsoon puddles) the server lags | Return early for points inside the map |
+| Content Expansion | `guard_ce_locator` | While a player holds a laboratory locator, the server walks through every entity at every tick | Look the marker up by its tag, or keep a reference to it |
+| Content Expansion | `guard_ce_labs` | Moving a laboratory in an update clears everything of the listed prefabs around the old one, player buildings and natural ponds included | Remove only the pieces at the positions of the layout |
+| Content Expansion | `guard_ce_ripplescarf` | The Ripple Scarf pushes `itemget` and `itemlose` without data, and other listeners read `data` | Call the update directly instead of pushing the event |
+| Content Expansion, Beneath the World Below | `guard_antlion_leaves` | The beaten Antlion has no `health` component and still pushes `death` when she leaves. The treasure bag listener expects the component | Check for nil in the listener |
+| The Winterlands | `guard_winterlands_ice` | Freezing or breaking ice destroys everything in the sea it does not know: boats, chests, nets with items | Spare structures, boats and containers with items |
+| Island Adventures - Shipwrecked | `guard_ia_bioluminescence` | `bioluminescence_spawner` keeps its own data in `inst.children`, a field that the engine walks through on removal | Use another field name |
+| Island Adventures - Shipwrecked, Heap of Foods | `guard_jellyfish_lights` | Rainbow jellyfish change the color of their light 30 times a second, also while asleep | Stop the task on `entitysleep` and start it again on `entitywake` |
+| The Lunar Corruption | `guard_corruption_cloud` | Clients spawn effects whose invisible half (`RestartFx` in `prefabs/fx.lua`) only the server clears, so they pile up on each client | Remove that half on the client too |
+| Any list of mods | `guard_mod_lookup` | The game looks for a mod in its list from the start, once per enabled mod, whenever an entity or component is created | Not a mod defect: the fix remembers the position of each mod |
 
-If your mod carries one of the last two fixes, use the same mark so that only the first one installs: skip when `rawget(target, mark)` is true, otherwise `rawset(target, mark, true)`. The marks are `compat_guarded_pond_throw`, on the `components/heavythrower` class, and `compat_guarded_research_no_recipe`, on each `builder` component.
+If your mod carries one of these three fixes, use the same mark so that only the first one installs: skip when `rawget(target, mark)` is true, otherwise `rawset(target, mark, true)`.
+
+| Mark | Target |
+|---|---|
+| `compat_guarded_pond_throw` | the `components/heavythrower` class |
+| `compat_guarded_research_no_recipe` | each `builder` component |
+| `compat_guarded_corruption_cloud` | each protected prefab in `Prefabs`, on the player's computer only |
+
+To replace a local function inside another mod, keep a reference to the new function. In Lua 5.1, the garbage collector can throw away a function set with `debug.setupvalue` when several functions share the variable. `MSF.SetUpvalue` in [modmain.lua](modmain.lua) does this.
 
 ## License
 
