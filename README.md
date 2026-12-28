@@ -13,7 +13,8 @@ The fixes are in [modmain.lua](modmain.lua) and [runtime](runtime). Each one is 
 | Content Expansion | `guard_gauntlet_netvar` | Neon Hacker Gauntlet adds `whirlwind` on the server only, which shifts the client's netvars | Add the component on both sides |
 | Content Expansion | `guard_gingerbreadwarg_netvar` | The phase 3 lighting net events are created late | Create them in the constructor, on both sides |
 | The Lunar Corruption | `guard_brightmace_netvar` | Brightmace adds `aoetargeting` on the server only | Add it before the `ismastersim` check |
-| The Lunar Corruption | `guard_king_cane` | Its world `corruption` component shares the name of the game's component | Rename the component |
+| The Lunar Corruption 1.32 and 1.32.1 | `guard_corruption_crashes` | Names used where they do not exist: `ClearPullVisuals` when a mass is killed, `AttachEyeFlames` at nightfall with a corrupted beefalo, `inst` when the owner of a gem's light leaves, the beard of a revived corrupted beefalo, `CORRUPT_MOON_COLOUR` under the Nightberry's vision | Declare each local above its first use, call `lightinst.Remove`, and check for nil |
+| The Lunar Corruption 1.32 and 1.32.1 | `guard_corruption_save` | The world component was renamed, so older worlds lose their progress; the Lunar Infuser comes only once | Read the old `corruption` entry in the world's `SetPersistData`; reset the infuser's flag |
 | Warly Rework | `guard_warly_debuff` | The `Debuffable:AddDebuff` wrapper drops the fourth argument (`buffer`) | Forward every argument |
 | Uncompromising Mode | `guard_um_amulet` | The `Builder:RemoveIngredients` wrapper drops `discounted` | Forward every argument |
 | EPIC | `restore_malbatross_weave`, `restore_diviningrod` | Prefabs that other mods use are removed | Keep them when another mod has a recipe for them |
@@ -48,7 +49,7 @@ To replace a local function inside another mod, keep a reference to the new func
 
 [MIT](LICENSE). Anyone may use, change and distribute this code, including inside other mods, as long as the copyright and license notice stays with it.
 
-The three Brightmace reticule functions follow The Lunar Corruption's own code, and the license does not cover them.
+The three Brightmace reticule functions and the eye flames of the corrupted beefalo follow The Lunar Corruption's own code, and the license does not cover them.
 
 The Workshop item also contains icons and a preview image, which are left out of this repository.
 

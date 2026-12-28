@@ -65,9 +65,6 @@ local function HasMethods(tbl, methods)
     return true
 end
 
-local CANE_CORRUPTION_METHODS = { "SetOnCurrentFn", "SetOnCorruptedFn", "SetOnUncorruptedFn", "DoDelta", "GetCurrent",
-    "IsCorrupted", "MakeUncorrupted", "OnSave", "OnLoad" }
-
 -- Other hooks may sit on top of the one we need. Follow the functions each wrapper keeps
 -- and return the match, plus the wrapper and upvalue slot that hold it (nil if outermost).
 local function FindWrapped(outer, accept)
@@ -104,41 +101,11 @@ local function AnyMod(ids)
     return found
 end
 
-MSF.FromMod, MSF.FromFile, MSF.FindWrapped, MSF.AnyMod = FromMod, FromFile, FindWrapped, AnyMod
+MSF.FromMod, MSF.FromFile, MSF.FindWrapped, MSF.AnyMod, MSF.Upvalue = FromMod, FromFile, FindWrapped, AnyMod, Upvalue
 
 local function Apply(option, workshopId, install)
     MSF.Install(option, MSF.GetMod(workshopId), install)
 end
-
-Apply("guard_king_cane", LC, function()
-    local path = "scripts/components/corruption.lua"
-    local lunar = G.require("components/corruption")
-    if HasMethods(lunar, CANE_CORRUPTION_METHODS) then
-        return "The Lunar Corruption's component already has the cane's methods"
-    end
-    G.assert(FromFile(lunar.SpawnExpandingRift, LC, path), "unexpected corruption provider")
-    local meta = G.getmetatable(lunar)
-    G.assert(meta and type(meta.__call) == "function", "unexpected corruption constructor")
-    local lunarConstructor = meta.__call
-
-    -- Match the base-game path of main.lua's loader, bypassing Workshop paths.
-    local chunk = G.kleiloadlua(path, nil, path)
-    G.assert(type(chunk) == "function", "could not load the base game's corruption component")
-    local caneCorruption = chunk()
-    G.assert(HasMethods(caneCorruption, CANE_CORRUPTION_METHODS), "unexpected base-game corruption interface")
-
-    meta.__call = function(class, inst, ...)
-        -- SpawnPrefabFromSim assigns prefab after this constructor runs.
-        if inst and inst ~= G.TheWorld and inst.notlightningteleport and inst:HasTag("gemsocket")
-            and inst.components and inst.components.tradable and inst.components.stalkerinspectable then
-            -- AddComponent supplies these to the cached class before instantiation.
-            caneCorruption.WatchWorldState = class.WatchWorldState
-            caneCorruption.StopWatchingWorldState = class.StopWatchingWorldState
-            return caneCorruption(inst, ...)
-        end
-        return lunarConstructor(class, inst, ...)
-    end
-end)
 
 local function EnableCarefulWalking(self, enabled)
     if enabled then
@@ -1022,6 +989,8 @@ end)
 modimport("runtime/research_no_recipe.lua")
 modimport("runtime/pond_throw.lua")
 modimport("runtime/corruption_cloud.lua")
+modimport("runtime/corruption_save.lua")
+modimport("runtime/corruption_crashes.lua")
 modimport("runtime/ia_bioluminescence.lua")
 modimport("runtime/ce_ripplescarf.lua")
 modimport("runtime/antlion_leaves.lua")
