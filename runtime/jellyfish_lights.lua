@@ -1,13 +1,12 @@
--- The rainbow jellyfish of Island Adventures - Shipwrecked and of Heap of Foods change the colour of their light forever, 30
--- times a second, also when no player is near and by day, with the light off. A world with 963 of them spent about 3% of the
--- server's time on that. Pause the colours of a jellyfish that is asleep, and go on when a player comes near.
+-- The rainbow jellyfish of Island Adventures - Shipwrecked change the colour of their light forever, 30 times a second,
+-- also when no player is near and by day, with the light off. A world with 963 of them spent about 3% of the server's
+-- time on that. Pause the colours of a jellyfish that is asleep, and go on when a player comes near.
 -- Only the colours: the fades that switch the light on and off still end by themselves.
+-- (Heap of Foods 8.4-B already stops SwapColor while asleep on the server.)
 local G = GLOBAL
 local FIX = "guard_jellyfish_lights"
-local JELLYFISH = {
-    ["1467214795"] = "rainbowjellyfish_planted",
-    ["2334209327"] = "kyno_jellyfish_rainbow_ocean",
-}
+local SW = "1467214795"
+local PREFAB = "rainbowjellyfish_planted"
 
 local function PauseWhenAsleep(inst)
     if not G.TheWorld.ismastersim then
@@ -38,9 +37,7 @@ local function PauseWhenAsleep(inst)
     end)
 end
 
-for id, name in pairs(JELLYFISH) do
-    MSF.Install(FIX, MSF.GetMod(id), function()
-        MSF.ExpectPrefab(FIX, name)
-        AddPrefabPostInit(name, PauseWhenAsleep)
-    end)
-end
+MSF.Install(FIX, MSF.GetMod(SW), function()
+    MSF.ExpectPrefab(FIX, PREFAB)
+    AddPrefabPostInit(PREFAB, PauseWhenAsleep)
+end)

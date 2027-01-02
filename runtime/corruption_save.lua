@@ -61,6 +61,11 @@ MSF.Install(FIX, MSF.GetMod("3738419726"), function()
                 MSF.Log(FIX .. ": progress of the corruption kept (phase " .. data[OLD].phase .. ", mass " .. data[OLD].mass
                     .. (data[OLD].corruption_defeated and ", defeated)" or ")"))
             end
+            -- The same flag, saved as true in an earlier full moon without this guard: it would cost the world the next one.
+            local entry, state = type(data) == "table" and data[NEW], type(data) == "table" and data.worldstate
+            if type(entry) == "table" and type(state) == "table" and state.isfullmoon == false then
+                entry.lunar_infuser_spawned_this_full_moon = false
+            end
             return set(self, data, ...)
         end
     end)

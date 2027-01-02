@@ -32,7 +32,8 @@ local function CallsDestroyEntity(fn)
         i = i + 1
     end
     local ok, code = G.pcall(G.string.dump, fn)
-    return not ok or code:find("DestroyEntity\0", 1, true) ~= nil
+    -- Only Lua 5.1 bytecode keeps the name this way; with any other there is no way to tell.
+    return not ok or code:sub(1, 4) ~= "\27Lua" or code:find("DestroyEntity\0", 1, true) ~= nil
 end
 
 local function IsBuiltOrHolds(ent)

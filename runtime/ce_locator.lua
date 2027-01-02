@@ -2,6 +2,7 @@
 -- entity of the world. With 25,000 entities that took 15 of the 33 ms that the server has for a tick when the laboratory no
 -- longer exists, and about 5 when it does.
 -- Content Expansion gives each laboratory's marker a tag with its name: ask the engine for that tag.
+-- Content Expansion does the same since 1.0.1.21, and then there is nothing to fix.
 -- When the markers do not have such tags, Content Expansion's own search still runs, but only every few seconds.
 local G = GLOBAL
 local FIX = "guard_ce_locator"
@@ -18,6 +19,22 @@ local function Upvalue(fn, name)
         end
         i = i + 1
     end
+end
+
+-- Does that search go through every entity? Ask it with no world around, so it is safe while the mods load.
+local function WalksTheWorld(search)
+    local env, walks = G.getfenv(search), false
+    local engine = G.setmetatable({}, { __index = function() return function() end end })
+    G.setfenv(search, G.setmetatable({}, { __index = function(_, key)
+        if key == "Ents" then
+            walks = true
+            return {}
+        end
+        return key == "TheSim" and engine or env[key]
+    end }))
+    local ok = G.pcall(search, "rocky")
+    G.setfenv(search, env)
+    return walks or not ok
 end
 
 MSF.Install(FIX, MSF.GetMod(CE), function()
@@ -39,6 +56,10 @@ MSF.Install(FIX, MSF.GetMod(CE), function()
         end
     end)
     G.assert(target, "Content Expansion's laboratory locator changed")
+    local _, today = G.debug.getupvalue(target, slot)
+    if MSF.FromFile(today, CE, FILE) and not WalksTheWorld(today) then
+        return "Content Expansion already asks for the laboratory's tag"
+    end
 
     -- When the first locator appears, so that a mod that already shares the search keeps its own.
     -- "Any": Content Expansion registers its prefabs while it loads, so the game never runs an AddPrefabPostInit of a later mod.

@@ -2,6 +2,7 @@
 -- work, it wraps the game's questions about the ground, and each question first looks for a room there, with two searches
 -- for entities. In the monsoon, Island Adventures' puddles ask about thousands of points a second, and the server lagged.
 -- Every search goes through InSpecialBand or InSpecialRoom: answer "no" at once for a point inside the map.
+-- Content Expansion does the same by itself since 1.0.1.21, and then there is nothing to fix.
 local G = GLOBAL
 local FIX = "guard_ce_rooms"
 local CE, FILE = "3796700387", "scripts/ce_genesis_interior_init.lua"
@@ -37,6 +38,37 @@ local function OnlyKnownRooms(fn)
     end
 end
 
+-- Do both checks answer for a point inside the map without asking about any kind of room?
+local function SkipsTheMap(ground, half_w, half_h)
+    local asked, compared = false, 0
+    for _, name in ipairs(CHECKS) do
+        local check, i = G.select(2, Slot(ground, name)), 1
+        local rooms = {}
+        while true do
+            local key, value = G.debug.getupvalue(check, i)
+            if key == nil then
+                break
+            elseif KNOWN[key] and type(value) == "function" then
+                rooms[i] = value
+                compared = compared + 1
+            end
+            i = i + 1
+        end
+        for slot in pairs(rooms) do
+            MSF.SetUpvalue(check, slot, function() asked = true return false end)
+        end
+        for _, x in ipairs({ 0, 1 - half_w, half_w - 1 }) do
+            for _, z in ipairs({ 0, 1 - half_h, half_h - 1 }) do
+                asked = not G.pcall(check, x, z, 2) or asked
+            end
+        end
+        for slot, value in pairs(rooms) do
+            MSF.SetUpvalue(check, slot, value)
+        end
+    end
+    return compared > 0 and not asked
+end
+
 if not MSF.GetMod(CE) or GetModConfigData(FIX) == false then
     return
 end
@@ -70,6 +102,9 @@ AddSimPostInit(function()
 
         local w, h = G.TheWorld.Map:GetSize()
         local half_w, half_h = w * G.TILE_SCALE / 2, h * G.TILE_SCALE / 2
+        if SkipsTheMap(ground, half_w, half_h) then
+            return "Content Expansion no longer searches inside the map"
+        end
         local searches, aside = {}, false
         for _, name in ipairs(CHECKS) do
             searches[name] = G.select(2, Slot(ground, name))

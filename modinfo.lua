@@ -5,14 +5,15 @@ end
 
 name = en_zh("Mod Stability Fixes", "模组稳定性修复 (Mod Stability Fixes)")
 description = en_zh(
-    "Optional fixes for the crashes and the lost progress of The Lunar Corruption 1.32, broom flight, EPIC inventory sorting, Silvan's axe reaction, Smooth Global Positions target indicators with EPIC, client/server netvar sync for Brightmace, Neon Hacker Gauntlet and Gingerbread Warg, Pond OceanTree burnt ocean_trawler reload, modded armor, dodge and resistance effects that current game builds skip on ordinary attacks, crashes from crafting at a station, from throwing heavy items, from the sea freezing over Island Adventures' Bioluminescence, from Content Expansion's Ripple Scarf in the ornament box and from its beaten Antlion leaving with Beneath the World Below, things in the sea that The Winterlands' ice destroys, the Feathery Canvas and Divining Rod that EPIC removes while other mods still use them, and invisible effects that The Lunar Corruption's clouds and plants leave behind on each player's computer, players' things that Content Expansion deletes around Wagstaff's old laboratories, and server lag from Content Expansion's rooms and laboratory locators, from rainbow jellyfish and from long mod lists. Each fix runs only with its matching mod loaded, except the one for long mod lists. If one cannot find what it protects, the server says so in the chat when an admin is online.",
-    "为月蚀 1.32 的崩溃与进度丢失、扫帚飞行、EPIC 物品栏整理、希尔凡的斧头反应、Smooth Global Positions 与 EPIC 的目标指示器冲突、月蚀重锤/霓虹黑客手套/姜饼座狼的客户端与服务器网络变量同步、池中木烧毁海洋拖网捕鱼器读档，新版游戏普通攻击跳过模组护甲、闪避与减伤效果，在制作站制作物品、投掷重物、岛屿冒险的荧光生物所在海面结冰、主线拓展的涟漪围巾放入饰品盒以及被击败的蚁狮离场（与“深埋之下”共用）时的崩溃，永冬之地的冰面摧毁海中物体的问题，EPIC 移除其他模组仍需使用的羽毛帆布和探测杖的问题，以及月蚀模组的腐化云和植物在每位玩家电脑上不断堆积的不可见特效，主线拓展清除瓦格斯塔夫旧实验室时误删玩家物品，以及主线拓展特殊房间、实验室定位仪、彩虹水母和大量模组造成的卡顿提供独立修复。除针对大量模组的修复外，仅在对应模组已加载时生效；若某项修复找不到其保护目标，管理员在线时服务器会在聊天中提示。"
+    "Optional fixes for the crashes and the lost progress of The Lunar Corruption 1.32, broom flight, EPIC inventory sorting, Silvan's axe reaction, Smooth Global Positions target indicators with EPIC, client/server netvar sync for Brightmace, Neon Hacker Gauntlet and Gingerbread Warg, Pond OceanTree burnt ocean_trawler reload, modded armor, dodge and resistance effects that current game builds skip on ordinary attacks, crashes from crafting at a station, from throwing heavy items, from the sea freezing over Island Adventures' Bioluminescence, from Content Expansion's Ripple Scarf in the ornament box and from its beaten Antlion leaving with Beneath the World Below, things in the sea that The Winterlands' ice destroys, the Feathery Canvas and Divining Rod that EPIC removes while other mods still use them, and invisible effects that The Lunar Corruption's clouds and plants leave behind on each player's computer, things that Content Expansion deletes from existing worlds, around Wagstaff's laboratories and where it adds an island, and server lag from Content Expansion's rooms and laboratory locators, from rainbow jellyfish and from long mod lists. Each fix runs only with its matching mod loaded, except the one for long mod lists. If one cannot find what it protects, the server says so in the chat when an admin is online.",
+    "为月蚀 1.32 的崩溃与进度丢失、扫帚飞行、EPIC 物品栏整理、希尔凡的斧头反应、Smooth Global Positions 与 EPIC 的目标指示器冲突、月蚀重锤/霓虹黑客手套/姜饼座狼的客户端与服务器网络变量同步、池中木烧毁海洋拖网捕鱼器读档，新版游戏普通攻击跳过模组护甲、闪避与减伤效果，在制作站制作物品、投掷重物、岛屿冒险的荧光生物所在海面结冰、主线拓展的涟漪围巾放入饰品盒以及被击败的蚁狮离场（与“深埋之下”共用）时的崩溃，永冬之地的冰面摧毁海中物体的问题，EPIC 移除其他模组仍需使用的羽毛帆布和探测杖的问题，以及月蚀模组的腐化云和植物在每位玩家电脑上不断堆积的不可见特效，主线拓展重建瓦格斯塔夫实验室或添加岛屿时误删现有世界中的物品，以及主线拓展特殊房间、实验室定位仪、彩虹水母和大量模组造成的卡顿提供独立修复。除针对大量模组的修复外，仅在对应模组已加载时生效；若某项修复找不到其保护目标，管理员在线时服务器会在聊天中提示。"
 )
 author = "IsaacNepo"
-version = "1.5.1"
--- 1.0.7 to 1.5 can share a server: no network variable differs between them. Raise this when one does.
+version = "1.5.3"
+-- Since 1.5.2 every Gingerbread Warg has two more network variables with Content Expansion 1.0.1.21, so an older version cannot
+-- share a server with it. Raise this when a network variable changes again.
 -- The game compares versions as text, so "1.0.10" would count as older than "1.0.7".
-version_compatible = "1.0.7"
+version_compatible = "1.5.2"
 api_version = 10
 icon_atlas = "modicon.xml"
 icon = "modicon.tex"
@@ -47,8 +48,10 @@ configuration_options = {
         "阻止主线拓展在地图上的每个位置都搜索其特殊房间。与岛屿冒险的季风水洼同时存在时，这种搜索会导致服务器卡顿。"),
     option("guard_ce_locator", "Content Expansion's laboratory locator", "主线拓展的实验室定位仪", "While someone holds a laboratory locator, Content Expansion searches the whole world for the laboratory many times a second, and the server lags. Find it directly.",
         "手持实验室定位仪时，主线拓展每秒会多次搜索整个世界来寻找实验室，导致服务器卡顿。改为直接查找。"),
-    option("guard_ce_labs", "Content Expansion's old laboratories", "主线拓展的旧实验室", "When an update of Content Expansion moves Wagstaff's laboratories, clear only the old laboratories. Your chests, walls and machines near them stay, and so do natural ponds and hot springs.",
-        "主线拓展更新并迁移瓦格斯塔夫实验室时，只清除旧实验室本身。附近属于玩家的箱子、墙和机器，以及天然的岩浆池和温泉都会保留。"),
+    option("guard_ce_labs", "Content Expansion's laboratories", "主线拓展的实验室", "When Content Expansion moves or rebuilds Wagstaff's laboratories, clear only what is part of them. Your things near them stay, and so do the Shipwrecked junkyard, Wagstaff's arena at sea and natural lava ponds and hot springs.",
+        "主线拓展迁移或重建瓦格斯塔夫实验室时，只清除实验室本身的部件。附近属于玩家的物品、海难的垃圾场、海上的瓦格斯塔夫竞技场以及天然的岩浆池和温泉都会保留。"),
+    option("guard_ce_retrofit", "Content Expansion's islands in old worlds", "主线拓展向旧世界添加的岛屿", "When Content Expansion adds an island to a world that already exists, it deletes everything in that part of the sea. Use only a place without anything that could be yours. If there is none, no island is added.",
+        "主线拓展向已有世界添加岛屿时，会删除该片海域中的所有物体。现在只会选择没有玩家物品的海域；如果没有合适的位置，则不添加岛屿。"),
     option("guard_ce_ripplescarf", "Ripple Scarf in the ornament box", "饰品盒中的涟漪围巾", "Prevent a server crash when Content Expansion's Ripple Scarf goes in or out of the ornament box, or when its owner changes equipment with the scarf inside. The scarf still protects from miasma and acid rain. Take it out of the box before turning this off.",
         "主线拓展的涟漪围巾放入或取出饰品盒，或玩家在围巾位于盒内时更换装备，防止服务器崩溃。围巾仍可免疫瘴气与酸雨。停用此项前，请先将围巾从盒中取出。"),
     option("guard_antlion_leaves", "Beaten Antlion leaving", "被击败的蚁狮离场", "Prevent a server crash when the Antlion that Content Expansion turns into a trader leaves, with the rain or after a hot or cold Thermal Stone, and Beneath the World Below's treasure bags are on.",
@@ -57,7 +60,7 @@ configuration_options = {
         "主线拓展禁止首领互相攻击时，保留范围攻击的位面伤害。"),
     option("guard_gauntlet_netvar", "Gauntlet netvar sync", "霓虹黑客手套网络同步", "Add whirlwind on clients for Content Expansion's Neon Hacker Gauntlet to prevent netvar desync.",
         "在客户端为主线拓展的霓虹黑客手套补充 whirlwind 组件，避免网络变量错位。"),
-    option("guard_gingerbreadwarg_netvar", "Gingerbread Warg netvar sync", "姜饼座狼网络同步", "Create Content Expansion's phase 3 lighting net_events immediately on client and server.",
+    option("guard_gingerbreadwarg_netvar", "Gingerbread Warg netvar sync", "姜饼座狼网络同步", "Create Content Expansion's phase 3 lighting net_events immediately on client and server, for every Gingerbread Warg.",
         "在客户端与服务器端立即创建主线拓展的三阶段光照网络事件，防止中途加入时网络变量错位。"),
     header("The Winterlands", "永冬之地"),
     option("guard_winterlands_ice", "Sea things and The Winterlands' ice", "永冬之地冰面与海中物体", "The ice of The Winterlands' Chillest Amulet no longer destroys what is in the sea, from any mod. The natural ice spares buildings, boats and whatever holds items.",
@@ -65,15 +68,15 @@ configuration_options = {
     header("Island Adventures", "岛屿冒险"),
     option("guard_ia_bioluminescence", "Bioluminescence on frozen sea", "结冰海面的荧光生物", "Prevent a server crash when the sea freezes over a Bioluminescence colony from Island Adventures - Shipwrecked, for example around a player with The Winterlands' Chillest Amulet. The lights that are not on the ice stay in the sea.",
         "岛屿冒险 - 海难的荧光生物群所在海面结冰时防止服务器崩溃，例如玩家佩戴永冬之地的深寒护符经过时。未被冰面覆盖的荧光生物会留在海中。"),
-    option("guard_jellyfish_lights", "Rainbow jellyfish lights", "彩虹水母的灯光", "The rainbow jellyfish of Island Adventures and Heap of Foods change colour all the time, even far from every player. Pause them until someone comes near.",
-        "岛屿冒险和更多料理的彩虹水母即使远离所有玩家也会不停变色。暂停变色，直到有玩家靠近。"),
+    option("guard_jellyfish_lights", "Rainbow jellyfish lights", "彩虹水母的灯光", "The rainbow jellyfish of Island Adventures change colour all the time, even far from every player. Pause them until someone comes near.",
+        "岛屿冒险的彩虹水母即使远离所有玩家也会不停变色。暂停变色，直到有玩家靠近。"),
     header("The Lunar Corruption", "月蚀"),
     option("guard_corruption_cloud", "Lunar Corruption leftovers", "月蚀模组残留特效", "Clear the invisible effects that The Lunar Corruption's clouds, Moon Grass and Moon Reeds leave behind on each player's computer. They used to pile up until the world was loaded again. The marks on the ground behind a player taken over by the corruption also fade now, as on the server.",
         "清除月蚀模组的腐化云、Moon Grass 和 Moon Reeds 在每位玩家电脑上留下的不可见特效。这些特效原本会不断堆积，直到重新加载世界。被腐化占据的玩家在地面留下的痕迹现在也会像服务器端那样逐渐消失。"),
-    option("guard_corruption_crashes", "The Lunar Corruption crashes", "月蚀崩溃修复", "Prevent crashes of The Lunar Corruption 1.32: when a corruption mass is killed, when night falls on a corrupted beefalo or one is revived, when whoever used a white or rainbow gem leaves, and when a player under the Nightberry's night vision is near a mass.",
-        "防止月蚀 1.32 的崩溃：腐化核心被击杀时、夜幕降临时有腐化皮弗娄牛或复活它时、使用白宝石或彩虹宝石的玩家离开时，以及玩家在夜莓的夜视效果下靠近腐化核心时。"),
-    option("guard_corruption_save", "Progress of the corruption", "腐化进度", "The Lunar Corruption 1.32 forgot the corruption of older worlds: a defeated one came back, and its phase started over. Keep it when the world opens. Also lets the Lunar Infuser come at every full moon, not only once.",
-        "月蚀 1.32 会丢失旧世界的腐化进度：已被击败的腐化会重新出现，阶段也会从头开始。打开世界时保留原有进度，并让 Lunar Infuser 在每次满月时都能出现，而不只是一次。"),
+    option("guard_corruption_crashes", "The Lunar Corruption crashes", "月蚀崩溃修复", "Prevent crashes of The Lunar Corruption 1.32.5: when a player leaves with a white gem's light out, when a player in rainbow gem superform walks near a tree or boulder, when a corrupted beefalo is revived with the Gloom Bell, and when a player under the Nightberry's night vision is near a mass.",
+        "防止月蚀 1.32.5 的崩溃：玩家带着白宝石光球离开时、玩家在彩虹宝石超级形态下靠近树木或岩石时、用阴郁皮弗娄牛铃复活腐化皮弗娄牛时，以及玩家在夜莓的夜视效果下靠近腐化核心时。"),
+    option("guard_corruption_save", "Progress of the corruption", "腐化进度", "The Lunar Corruption 1.32 forgot the corruption of older worlds: a defeated one came back, and its phase started over. Keep it when the world opens. Also lets the Enlightened Infuser come at every full moon, not only once.",
+        "月蚀 1.32 会丢失旧世界的腐化进度：已被击败的腐化会重新出现，阶段也会从头开始。打开世界时保留原有进度，并让 Enlightened Infuser 在每次满月时都能出现，而不只是一次。"),
     option("guard_brightmace_netvar", "Brightmace netvar sync", "月蚀重锤网络同步", "Add aoetargeting on clients for Lunar Corruption's Brightmace to prevent netvar desync.",
         "在客户端为月蚀重锤补充 aoetargeting 组件，避免网络变量错位并恢复范围准星。"),
     header("EPIC", "EPIC"),

@@ -628,6 +628,17 @@ Apply("guard_gauntlet_netvar", CE, function()
 end)
 
 Apply("guard_gingerbreadwarg_netvar", CE, function(ce)
+    -- Since 1.0.1.21 only the warg that Content Expansion lets players fish has that light, whatever the Winter's Feast
+    -- option says. It makes the net_events after the warg appears and on the server alone, so the clients read its other
+    -- network variables shifted. Run its own setup for every gingerbread warg as it is made, on both sides.
+    local combat = G.rawget(G, "CE_ApplyReinforcedGingerbreadWargCombat")
+    if type(combat) == "function" and FromFile(combat, CE, "scripts/prefabs/gingerbread_warg.lua") then
+        local monitor = Upvalue(combat, "StartPhase3LightMonitor")
+        local setup = monitor and Upvalue(monitor, "SetupPhase3LightNet")
+        G.assert(type(setup) == "function", "Content Expansion's Gingerbread Warg lighting not found")
+        AddPrefabPostInit("gingerbreadwarg", setup)
+        return
+    end
     if G.GetModConfigData("winterfeast", "workshop-" .. CE) ~= 0 then
         return "Content Expansion's Winter's Feast option is off"
     end
@@ -673,13 +684,14 @@ end)
 -- even when xpcall absorbs the exception. Prefer DST's pure-Lua debugstack() when present,
 -- falling back to debug.traceback() only in standalone Lua 5.1 environments without debugstack.
 local function CaptureTraceback(err)
-    if type(G.debugstack) == "function" then
+    if type(G.rawget(G, "debugstack")) == "function" then
         return tostring(err) .. "\n" .. G.debugstack(3)
     elseif type(debug.traceback) == "function" then
         return debug.traceback(tostring(err), 2)
     end
     return err
 end
+MSF.CaptureTraceback = CaptureTraceback
 
 Apply("guard_pond_oceantrawler", POND_OCEANTREE, function(pot)
     local prefabs = pot.postinitfns and pot.postinitfns.PrefabPostInit
@@ -745,8 +757,8 @@ end)
 -- damage) straight to Combat:GetAttacked_Internal. Mods that still hook Combat:GetAttacked
 -- are skipped there, so their armor, dodge and resistance rules never run.
 -- Run that hook chain once for such hits, then finish on the original internal path.
--- The three ids are Cherry Forest, Legion and Better Willow.
-local HOOKED_ATTACK_MODS = { UM, WINTERLANDS, CE, EPIC, "1289779251", "1392778117", "3543987613" }
+-- Cherry Forest, Better Willow, and Mountain and Sea (release and beta); Legion 7.7.3 moved to GetAttacked_Internal.
+local HOOKED_ATTACK_MODS = { UM, WINTERLANDS, CE, EPIC, "1289779251", "3543987613", "3046680574", "3702416703" }
 
 local function InstallAttackBridge()
     local combat = G.require("components/combat")
@@ -764,6 +776,15 @@ local function InstallAttackBridge()
     end
     local function Pack(...)
         return { n = G.select("#", ...), ... }
+    end
+    -- Another mod may catch an error raised during a hit (Content Expansion does), and the creature lives on: the caller
+    -- undoes what it changed and then raises the error again, with the place where it happened.
+    local function Run(fn, ...)
+        local args, ret = Pack(...), nil
+        local ok, err = G.xpcall(function()
+            ret = Pack(fn(G.unpack(args, 1, args.n)))
+        end, MSF.CaptureTraceback)
+        return ok, ok and ret or err
     end
 
     AddComponentPostInit("combat", function(self)
@@ -785,11 +806,12 @@ local function InstallAttackBridge()
             local redirect, once, receiver = self.redirectdamagefn, nil, nil
             if redirect ~= nil then
                 receiver = redirect(self.inst, attacker, damage, weapon, stimuli, spdamage)
-                once = function(inst, who, ...)
-                    if who == attacker then
+                -- Another kind of hit by the same attacker, such as a shock that comes with the blow, is asked about again.
+                once = function(inst, who, dmg, wpn, stim, ...)
+                    if who == attacker and stim == stimuli then
                         return receiver
                     end
-                    return redirect(inst, who, ...)
+                    return redirect(inst, who, dmg, wpn, stim, ...)
                 end
                 self.redirectdamagefn = once
             end
@@ -800,8 +822,11 @@ local function InstallAttackBridge()
                 end
             end
             if receiver ~= nil then
-                local ret = Pack(internal(self, attacker, damage, weapon, stimuli, spdamage, from_doattack, ...))
+                local ok, ret = Run(internal, self, attacker, damage, weapon, stimuli, spdamage, from_doattack, ...)
                 Release()
+                if not ok then
+                    G.error(ret, 0)
+                end
                 return G.unpack(ret, 1, ret.n)
             end
 
@@ -826,11 +851,14 @@ local function InstallAttackBridge()
             end
             self.GetAttacked_Internal = finish
 
-            local hooked = Pack(hooks(self, attacker, damage, weapon, stimuli, spdamage))
+            local ok, hooked = Run(hooks, self, attacker, damage, weapon, stimuli, spdamage)
             pending = false
             Release()
             if G.rawget(self, "GetAttacked_Internal") == finish then
                 self.GetAttacked_Internal = previous
+            end
+            if not ok then
+                G.error(hooked, 0)
             end
             -- The base GetAttacked returns nothing; keep the real "not blocked" result.
             result = result or hooked
@@ -997,6 +1025,7 @@ modimport("runtime/antlion_leaves.lua")
 modimport("runtime/winterlands_ice.lua")
 modimport("runtime/ce_rooms.lua")
 modimport("runtime/ce_labs.lua")
+modimport("runtime/ce_retrofit.lua")
 modimport("runtime/ce_locator.lua")
 modimport("runtime/jellyfish_lights.lua")
 modimport("runtime/mod_lookup.lua")
